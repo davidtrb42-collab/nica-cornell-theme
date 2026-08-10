@@ -10,7 +10,7 @@
     --nc-black:      #0f0f0f;
     --nc-white:      #ffffff;
     --nc-cream:      #f7f6f4;
-    --nc-gray:       #767676;
+    --nc-gray:       #6e6e6e; /* ≥4.5:1 on cream (#f7f6f4) — WCAG AA */
     --nc-rule:       #e2e0dc;
     --nc-img-bg:     #1a2035;
     --nc-serif:         'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
@@ -1123,5 +1123,50 @@
         flex-direction: column;
         gap: 1.25rem;
         text-align: center;
+    }
+}
+
+/* --------------------------------------------------------------------------
+   Accessibility (added 2026-08-10 audit)
+   -------------------------------------------------------------------------- */
+
+/* Skip-to-content link: invisible until keyboard-focused */
+.nc-skip-link {
+    position: absolute;
+    left: -9999px;
+    top: 0;
+    z-index: 9999;
+    background: var(--nc-black);
+    color: var(--nc-white);
+    padding: 0.75rem 1.25rem;
+    font-family: var(--nc-sans);
+    font-size: 0.9rem;
+    text-decoration: none;
+}
+.nc-skip-link:focus {
+    left: 0;
+}
+
+/* Visible focus for keyboard navigation */
+a:focus-visible,
+button:focus-visible,
+select:focus-visible {
+    outline: 2px solid var(--nc-black);
+    outline-offset: 2px;
+}
+.nc-hero a:focus-visible,
+.nc-nav.is-open a:focus-visible {
+    outline-color: currentColor;
+}
+
+/* Respect reduced-motion preference */
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
     }
 }

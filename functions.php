@@ -9,71 +9,78 @@ add_action( 'after_setup_theme', function () {
     add_theme_support( 'post-thumbnails' );
 } );
 
-// 1. Enqueue parent Astra stylesheet (required by WP child theme spec)
+// 1. Enqueue our stylesheets and shared JS on the three custom pages.
+//    Versions come from filemtime() — no manual bumping needed; every
+//    deploy automatically busts caches for changed files only.
 add_action( 'wp_enqueue_scripts', function () {
-    wp_enqueue_style(
-        'astra-parent',
-        get_template_directory_uri() . '/style.css',
-        [],
-        wp_get_theme( 'astra' )->get( 'Version' )
-    );
-
-    if ( is_front_page() ) {
-        // Remove Astra's stylesheet on the homepage — our template
-        // builds the full page from scratch and doesn't need it.
-        wp_dequeue_style( 'astra-theme-css' );
-
-        // Homepage stylesheet
-        wp_enqueue_style(
-            'nc-homepage',
-            get_stylesheet_directory_uri() . '/homepage.css',
-            [],
-            '1.2.9'
-        );
+    if ( ! ( is_front_page() || is_page( 'writing' ) || is_page( 'press' ) ) ) {
+        return; // non-custom pages (404 etc.) keep Astra's defaults
     }
 
+    $ver = function ( $file ) {
+        $path = get_stylesheet_directory() . '/' . $file;
+        return file_exists( $path ) ? (string) filemtime( $path ) : null;
+    };
+
+    wp_enqueue_style(
+        'nc-homepage',
+        get_stylesheet_directory_uri() . '/homepage.css',
+        [],
+        $ver( 'homepage.css' )
+    );
+
     if ( is_page( 'writing' ) ) {
-        // Remove Astra's stylesheet — writing page is fully custom.
-        wp_dequeue_style( 'astra-theme-css' );
-
-        // Shared design system (variables, nav, cards, footer, tagline portal, etc.)
-        wp_enqueue_style(
-            'nc-homepage',
-            get_stylesheet_directory_uri() . '/homepage.css',
-            [],
-            '1.2.9'
-        );
-
-        // Writing-page-specific overrides
         wp_enqueue_style(
             'nc-writing',
             get_stylesheet_directory_uri() . '/writing.css',
             [ 'nc-homepage' ],
-            '1.0.7'
+            $ver( 'writing.css' )
         );
     }
 
     if ( is_page( 'press' ) ) {
-        // Remove Astra's stylesheet — press page is fully custom.
-        wp_dequeue_style( 'astra-theme-css' );
-
-        // Shared design system
-        wp_enqueue_style(
-            'nc-homepage',
-            get_stylesheet_directory_uri() . '/homepage.css',
-            [],
-            '1.2.9'
-        );
-
-        // Press-page-specific styles
         wp_enqueue_style(
             'nc-press',
             get_stylesheet_directory_uri() . '/press.css',
             [ 'nc-homepage' ],
-            '1.4.1'
+            $ver( 'press.css' )
         );
     }
+
+    // Shared behaviour: nav toggle + tagline portal (was inline in each template)
+    wp_enqueue_script(
+        'nc-shared',
+        get_stylesheet_directory_uri() . '/js/nc-shared.js',
+        [],
+        $ver( 'js/nc-shared.js' ),
+        true
+    );
 }, 20 );
+
+// 1b. Strip ALL Astra parent CSS/JS on the custom pages — they build the
+//     page from scratch and load none of Astra's markup. Matching by src
+//     survives Astra renaming its handles across versions.
+add_action( 'wp_enqueue_scripts', function () {
+    if ( ! ( is_front_page() || is_page( 'writing' ) || is_page( 'press' ) ) ) {
+        return;
+    }
+    global $wp_styles, $wp_scripts;
+    foreach ( [ 'style' => $wp_styles, 'script' => $wp_scripts ] as $kind => $assets ) {
+        if ( ! $assets ) {
+            continue;
+        }
+        foreach ( (array) $assets->queue as $handle ) {
+            $src = isset( $assets->registered[ $handle ] ) ? (string) $assets->registered[ $handle ]->src : '';
+            if ( strpos( $src, '/themes/astra/' ) !== false ) {
+                'style' === $kind ? wp_dequeue_style( $handle ) : wp_dequeue_script( $handle );
+            }
+        }
+    }
+}, 100 );
+
+// 1c. Drop the emoji polyfill (two extra requests, unused).
+remove_action( 'wp_head', 'print_emoji_detection_script', 7 );
+remove_action( 'wp_print_styles', 'print_emoji_styles' );
 
 // 2. Google Fonts — on front page and writing page, injected early in <head>
 add_action( 'wp_head', function () {
@@ -141,6 +148,15 @@ add_action( 'acf/init', function () {
                 'type'         => 'text',
                 'required'     => 0,
                 'instructions' => 'Journal, magazine, or press that published this piece.',
+            ],
+            [
+                'key'          => 'field_nc_featured',
+                'label'        => 'Featured on homepage',
+                'name'         => 'featured',
+                'type'         => 'true_false',
+                'ui'           => 1,
+                'required'     => 0,
+                'instructions' => 'Show this publication in the homepage Featured section (ordered by Page Attributes → Order).',
             ],
         ],
         'location' => [

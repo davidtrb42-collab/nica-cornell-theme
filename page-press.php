@@ -69,7 +69,7 @@ $press = [
         'type'  => 'Press',
         'title' => 'The Poetry of Unending Therapy',
         'venue' => 'Africa in Dialogue, interview by Ugochukwu Damian Okpara',
-        'url'   => 'http://africaindialogue.com/2019/12/23/the-poetry-of-unending-therapy-a-dialogue-with-nica-cornell/',
+        'url'   => 'https://africaindialogue.com/2019/12/23/the-poetry-of-unending-therapy-a-dialogue-with-nica-cornell/',
     ],
     [
         'year'  => '2020',
@@ -106,6 +106,8 @@ $press = [
 
 <body <?php body_class( 'nc-page nc-press-page' ); ?>>
 <?php wp_body_open(); ?>
+
+<a class="nc-skip-link" href="#nc-press-main">Skip to content</a>
 
 
 
@@ -269,6 +271,7 @@ $press = [
             <li><a href="<?php echo esc_url( home_url( '/press/' ) ); ?>">Press</a></li>
             <li><a href="<?php echo esc_url( home_url( '/#nc-about' ) ); ?>">About</a></li>
             <li><a href="<?php echo esc_url( home_url( '/#nc-contact' ) ); ?>">Contact</a></li>
+            <li><a href="mailto:nica@nicacornell.com">nica@nicacornell.com</a></li>
         </ul>
 
     </div>
@@ -306,33 +309,9 @@ $press = [
     updateNav();
     sealControlsTop();
 
-    /* ------------------------------------------------------------------
-       Mobile menu toggle
-       ------------------------------------------------------------------ */
-    var toggle = document.getElementById('nc-nav-toggle');
-
-    if (toggle) {
-        toggle.addEventListener('click', function () {
-            var isOpen = nav.classList.toggle('is-open');
-            toggle.classList.toggle('is-open', isOpen);
-            toggle.setAttribute('aria-expanded', String(isOpen));
-            toggle.setAttribute('aria-label', isOpen ? 'Close navigation menu' : 'Open navigation menu');
-            document.body.style.overflow = isOpen ? 'hidden' : '';
-            sealControlsTop();
-        });
-
-        document.addEventListener('keydown', function (e) {
-            if (e.key === 'Escape' && nav.classList.contains('is-open')) {
-                nav.classList.remove('is-open');
-                toggle.classList.remove('is-open');
-                toggle.setAttribute('aria-expanded', 'false');
-                toggle.setAttribute('aria-label', 'Open navigation menu');
-                document.body.style.overflow = '';
-                toggle.focus();
-                sealControlsTop();
-            }
-        });
-    }
+    /* Mobile menu toggle now lives in js/nc-shared.js.
+       Re-seal the controls bar whenever the shared nav opens/closes. */
+    document.addEventListener('nc:navchange', sealControlsTop);
 
     /* ------------------------------------------------------------------
        Type filter

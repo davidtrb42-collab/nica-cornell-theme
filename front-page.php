@@ -26,6 +26,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 <body <?php body_class( 'nc-page' ); ?>>
 <?php wp_body_open(); ?>
 
+<a class="nc-skip-link" href="#nc-hero">Skip to content</a>
 
 <nav class="nc-nav" id="nc-nav" role="navigation" aria-label="Main navigation">
 
@@ -84,13 +85,16 @@ if ( ! defined( 'ABSPATH' ) ) {
         <div class="nc-featured-grid">
 
             <?php
-            // Order: Sickness in Style (1839), Inyathi Ibuzwa Kwabaphambili (1841), a sky is falling (1840)
+            // Publications flagged "Featured on homepage" (ACF true/false field),
+            // ordered by Page Attributes → Order. No more hardcoded post IDs.
             $featured_pubs = get_posts( [
                 'post_type'      => 'publication',
-                'post__in'       => [ 1839, 1841, 1840 ],
-                'orderby'        => 'post__in',
                 'posts_per_page' => 3,
                 'post_status'    => 'publish',
+                'meta_key'       => 'featured',
+                'meta_value'     => '1',
+                'orderby'        => 'menu_order title',
+                'order'          => 'ASC',
             ] );
 
             foreach ( $featured_pubs as $pub ) :
@@ -126,10 +130,9 @@ if ( ! defined( 'ABSPATH' ) ) {
                     <br>
                     <div class="nc-carousel-card__img-wrap">
                         <?php if ( $thumb_id ) : ?>
-                            <?php echo wp_get_attachment_image( $thumb_id, 'full', false, [
-                                'alt'          => $pub_title,
-                                'loading'      => 'eager',
-                                'data-no-lazy' => '1',
+                            <?php echo wp_get_attachment_image( $thumb_id, 'medium', false, [
+                                'alt'     => $pub_title,
+                                'loading' => 'eager',
                             ] ); ?>
                         <?php else : ?>
                             <div class="nc-carousel-card__img-placeholder" aria-hidden="true"></div>
@@ -171,13 +174,23 @@ if ( ! defined( 'ABSPATH' ) ) {
             <div class="nc-slider-track" id="nc-slider-track">
 
                 <?php
+                // Ten most recent publications by publication_year (newest first).
+                // Year lives in a taxonomy, so sort in PHP after fetching.
                 $all_pubs = get_posts( [
                     'post_type'      => 'publication',
                     'posts_per_page' => -1,
                     'post_status'    => 'publish',
-                    'orderby'        => 'title',
-                    'order'          => 'ASC',
                 ] );
+
+                usort( $all_pubs, function ( $a, $b ) {
+                    $year = function ( $p ) {
+                        $t = get_the_terms( $p->ID, 'publication_year' );
+                        return ( $t && ! is_wp_error( $t ) ) ? (int) $t[0]->name : 0;
+                    };
+                    return $year( $b ) <=> $year( $a );
+                } );
+
+                $all_pubs = array_slice( $all_pubs, 0, 10 );
 
                 foreach ( $all_pubs as $pub ) :
                     $pub_id      = $pub->ID;
@@ -211,10 +224,9 @@ if ( ! defined( 'ABSPATH' ) ) {
                         <br>
                         <div class="nc-carousel-card__img-wrap">
                             <?php if ( $thumb_id ) : ?>
-                                <?php echo wp_get_attachment_image( $thumb_id, 'full', false, [
-                                    'alt'          => $pub_title,
-                                    'loading'      => 'lazy',
-                                    'data-no-lazy' => '1',
+                                <?php echo wp_get_attachment_image( $thumb_id, 'medium', false, [
+                                    'alt'     => $pub_title,
+                                    'loading' => 'lazy',
                                 ] ); ?>
                             <?php else : ?>
                                 <div class="nc-carousel-card__img-placeholder" aria-hidden="true"></div>
@@ -320,6 +332,7 @@ if ( ! defined( 'ABSPATH' ) ) {
             <li><a href="<?php echo esc_url( home_url( '/press/' ) ); ?>">Press</a></li>
             <li><a href="#nc-about">About</a></li>
             <li><a href="#nc-contact">Contact</a></li>
+            <li><a href="mailto:nica@nicacornell.com">nica@nicacornell.com</a></li>
         </ul>
 
     </div>
@@ -345,43 +358,7 @@ if ( ! defined( 'ABSPATH' ) ) {
     window.addEventListener('scroll', updateNav, { passive: true });
     updateNav(); // run on load in case page is already scrolled
 
-    /* ------------------------------------------------------------------
-       Mobile menu toggle
-       ------------------------------------------------------------------ */
-    var toggle = document.getElementById('nc-nav-toggle');
-
-    if (toggle) {
-        toggle.addEventListener('click', function () {
-            var isOpen = nav.classList.toggle('is-open');
-            toggle.classList.toggle('is-open', isOpen);
-            toggle.setAttribute('aria-expanded', String(isOpen));
-            toggle.setAttribute('aria-label', isOpen ? 'Close navigation menu' : 'Open navigation menu');
-            document.body.style.overflow = isOpen ? 'hidden' : '';
-        });
-
-        // Close on ESC
-        document.addEventListener('keydown', function (e) {
-            if (e.key === 'Escape' && nav.classList.contains('is-open')) {
-                nav.classList.remove('is-open');
-                toggle.classList.remove('is-open');
-                toggle.setAttribute('aria-expanded', 'false');
-                toggle.setAttribute('aria-label', 'Open navigation menu');
-                document.body.style.overflow = '';
-                toggle.focus();
-            }
-        });
-
-        // Close menu and restore scroll when a hash link is tapped
-        document.querySelectorAll('#nc-nav-links a[href^="#"]').forEach(function (link) {
-            link.addEventListener('click', function () {
-                nav.classList.remove('is-open');
-                toggle.classList.remove('is-open');
-                toggle.setAttribute('aria-expanded', 'false');
-                toggle.setAttribute('aria-label', 'Open navigation menu');
-                document.body.style.overflow = '';
-            });
-        });
-    }
+    /* Mobile menu toggle + tagline portal now live in js/nc-shared.js */
 
     /* ------------------------------------------------------------------
        Publications slider — prev / next buttons
@@ -389,59 +366,6 @@ if ( ! defined( 'ABSPATH' ) ) {
     var track   = document.getElementById('nc-slider-track');
     var btnPrev = document.getElementById('nc-slider-prev');
     var btnNext = document.getElementById('nc-slider-next');
-
-    /* ------------------------------------------------------------------
-       Tagline portal — renders tooltip as position:fixed on <body> so it
-       escapes the scroll container's overflow clipping entirely.
-       Desktop: hover shows/hides. Mobile: click toggles (pinned open).
-       ------------------------------------------------------------------ */
-    (function () {
-        var portal = document.createElement('div');
-        portal.className = 'nc-tagline-portal';
-        document.body.appendChild(portal);
-
-        var activeReveal = null;
-
-        function positionPortal(btn, text) {
-            var r = btn.getBoundingClientRect();
-            portal.textContent = text;
-            portal.style.top = (r.bottom + 8) + 'px';
-            portal.style.opacity = '1';
-            var left = Math.min(r.left, window.innerWidth - portal.offsetWidth - 16);
-            portal.style.left = Math.max(0, left) + 'px';
-        }
-
-        document.querySelectorAll('.nc-tagline-reveal').forEach(function (reveal) {
-            var btn = reveal.querySelector('.nc-tagline-btn');
-            var box = reveal.querySelector('.nc-tagline-box');
-            if (!btn || !box) { return; }
-
-            // Desktop: hover
-            reveal.addEventListener('mouseenter', function () {
-                positionPortal(btn, box.textContent);
-            });
-            reveal.addEventListener('mouseleave', function () {
-                if (activeReveal !== reveal) { portal.style.opacity = '0'; }
-            });
-
-            // Mobile / click: toggle pinned open
-            btn.addEventListener('click', function (e) {
-                e.stopPropagation();
-                if (activeReveal === reveal) {
-                    activeReveal = null;
-                    portal.style.opacity = '0';
-                } else {
-                    activeReveal = reveal;
-                    positionPortal(btn, box.textContent);
-                }
-            });
-        });
-
-        // Dismiss pinned portal on click outside
-        document.addEventListener('click', function () {
-            if (activeReveal) { activeReveal = null; portal.style.opacity = '0'; }
-        });
-    }());
 
     if (track && btnPrev && btnNext) {
 

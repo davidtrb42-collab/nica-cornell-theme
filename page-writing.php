@@ -42,6 +42,8 @@ $all_pubs = get_posts( [
 <body <?php body_class( 'nc-page nc-writing-page' ); ?>>
 <?php wp_body_open(); ?>
 
+<a class="nc-skip-link" href="#nc-writing-main">Skip to content</a>
+
 
 
 <nav class="nc-nav is-scrolled" id="nc-nav" role="navigation" aria-label="Main navigation">
@@ -233,6 +235,7 @@ $all_pubs = get_posts( [
             <li><a href="<?php echo esc_url( home_url( '/press/' ) ); ?>">Press</a></li>
             <li><a href="<?php echo esc_url( home_url( '/#nc-about' ) ); ?>">About</a></li>
             <li><a href="<?php echo esc_url( home_url( '/#nc-contact' ) ); ?>">Contact</a></li>
+            <li><a href="mailto:nica@nicacornell.com">nica@nicacornell.com</a></li>
         </ul>
 
     </div>
@@ -276,86 +279,9 @@ $all_pubs = get_posts( [
     updateNav();
     sealControlsTop();
 
-    /* ------------------------------------------------------------------
-       Mobile menu toggle — identical to front-page.php
-       ------------------------------------------------------------------ */
-    var toggle = document.getElementById('nc-nav-toggle');
-
-    if (toggle) {
-        toggle.addEventListener('click', function () {
-            var isOpen = nav.classList.toggle('is-open');
-            toggle.classList.toggle('is-open', isOpen);
-            toggle.setAttribute('aria-expanded', String(isOpen));
-            toggle.setAttribute('aria-label', isOpen ? 'Close navigation menu' : 'Open navigation menu');
-            document.body.style.overflow = isOpen ? 'hidden' : '';
-            sealControlsTop();
-        });
-
-        document.addEventListener('keydown', function (e) {
-            if (e.key === 'Escape' && nav.classList.contains('is-open')) {
-                nav.classList.remove('is-open');
-                toggle.classList.remove('is-open');
-                toggle.setAttribute('aria-expanded', 'false');
-                toggle.setAttribute('aria-label', 'Open navigation menu');
-                document.body.style.overflow = '';
-                toggle.focus();
-                sealControlsTop();
-            }
-        });
-    }
-
-    /* ------------------------------------------------------------------
-       Tagline portal — renders tooltip as position:fixed on <body>
-       so it escapes any overflow clipping.
-       Desktop: hover shows/hides. Mobile: click toggles (pinned open).
-       ------------------------------------------------------------------ */
-    (function () {
-        var portal = document.createElement('div');
-        portal.className = 'nc-tagline-portal';
-        document.body.appendChild(portal);
-
-        var activeReveal = null;
-
-        function positionPortal(btn, text) {
-            var r = btn.getBoundingClientRect();
-            portal.textContent = text;
-            portal.style.top = (r.bottom + 8) + 'px';
-            portal.style.opacity = '1';
-            var left = Math.min(r.left, window.innerWidth - portal.offsetWidth - 16);
-            portal.style.left = Math.max(0, left) + 'px';
-        }
-
-        document.querySelectorAll('.nc-tagline-reveal').forEach(function (reveal) {
-            var btn = reveal.querySelector('.nc-tagline-btn');
-            var box = reveal.querySelector('.nc-tagline-box');
-            if (!btn || !box) { return; }
-
-            // Desktop: hover
-            reveal.addEventListener('mouseenter', function () {
-                positionPortal(btn, box.textContent);
-            });
-            reveal.addEventListener('mouseleave', function () {
-                if (activeReveal !== reveal) { portal.style.opacity = '0'; }
-            });
-
-            // Mobile / click: toggle pinned open
-            btn.addEventListener('click', function (e) {
-                e.stopPropagation();
-                if (activeReveal === reveal) {
-                    activeReveal = null;
-                    portal.style.opacity = '0';
-                } else {
-                    activeReveal = reveal;
-                    positionPortal(btn, box.textContent);
-                }
-            });
-        });
-
-        // Dismiss pinned portal on click outside
-        document.addEventListener('click', function () {
-            if (activeReveal) { activeReveal = null; portal.style.opacity = '0'; }
-        });
-    }());
+    /* Mobile menu toggle + tagline portal now live in js/nc-shared.js.
+       Re-seal the controls bar whenever the shared nav opens/closes. */
+    document.addEventListener('nc:navchange', sealControlsTop);
 
     /* ------------------------------------------------------------------
        Filter + sort engine
