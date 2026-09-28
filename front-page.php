@@ -385,6 +385,28 @@ if ( ! defined( 'ABSPATH' ) ) {
         });
     }
 
+    /* ------------------------------------------------------------------
+       Contact form: on a successful send the fields are hidden by CSS (via
+       the `sent` class CF7 puts on the <form>). Move focus to the
+       confirmation so keyboard/screen-reader users aren't dropped on <body>
+       when the submit button disappears under them.
+
+       CF7 leaves the visual message aria-hidden (assistive tech gets it from
+       its separate role="status" region) — un-hide it before focusing, since
+       focusing an aria-hidden node is itself an a11y failure.
+
+       `sent` fires twice (CF7 briefly passes through `resetting` after a
+       send); focusing on both is harmless and the second one sticks.
+       ------------------------------------------------------------------ */
+    document.addEventListener('wpcf7statuschanged', function (e) {
+        if (!e.detail || e.detail.status !== 'sent') { return; }
+        var out = e.target.querySelector('.wpcf7-response-output');
+        if (!out) { return; }
+        out.removeAttribute('aria-hidden');
+        out.setAttribute('tabindex', '-1');
+        requestAnimationFrame(function () { out.focus(); });
+    });
+
 }());
 </script>
 

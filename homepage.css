@@ -11,6 +11,7 @@
     --nc-white:      #ffffff;
     --nc-cream:      #f7f6f4;
     --nc-gray:       #6e6e6e; /* ≥4.5:1 on cream (#f7f6f4) — WCAG AA */
+    --nc-gray-dark:  #4a4a4a; /* ≈8:1 on cream — small-size labels (contact form) */
     --nc-rule:       #e2e0dc;
     --nc-img-bg:     #1a2035;
     --nc-serif:         'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
@@ -970,30 +971,32 @@
     gap: 0.4rem;
 }
 
-/* Labels */
+/* Labels — WCAG 2.2: 0.58rem on --nc-gray was numerically AA but near-illegible
+   at 9px tracked uppercase. Now 0.7rem on --nc-gray-dark (≈8:1 on cream). */
 .nc-contact__form label {
     font-family: var(--nc-sans);
-    font-size: 0.58rem;
+    font-size: 0.7rem;
     font-weight: 400;
     text-transform: uppercase;
     letter-spacing: 0.18em;
-    color: var(--nc-gray);
+    color: var(--nc-gray-dark);
 }
 
-/* Text inputs + textarea */
+/* Text inputs + textarea.
+   Border is --nc-gray (≈4.7:1 on cream): WCAG 2.2 §1.4.11 needs a field's visible
+   boundary at ≥3:1 against its background — the old --nc-rule hairline was ≈1.2:1. */
 .nc-contact__form input[type="text"],
 .nc-contact__form input[type="email"],
 .nc-contact__form textarea {
     font-family: var(--nc-sans);
-    font-size: 0.875rem;
-    font-weight: 300;
+    font-size: 0.9375rem;
+    font-weight: 400;
     color: var(--nc-black);
     background: transparent;
     border: none;
-    border-bottom: 1px solid var(--nc-rule);
+    border-bottom: 1px solid var(--nc-gray);
     padding: 0.6rem 0;
     width: 100%;
-    outline: none;
     transition: border-color 0.2s var(--nc-ease);
     appearance: none;
     -webkit-appearance: none;
@@ -1004,6 +1007,13 @@
 .nc-contact__form input[type="email"]:focus,
 .nc-contact__form textarea:focus {
     border-bottom-color: var(--nc-black);
+}
+
+/* Visible focus ring (§2.4.7) — the site-wide rule below covers a/button/select only */
+.nc-contact__form input:focus-visible,
+.nc-contact__form textarea:focus-visible {
+    outline: 2px solid var(--nc-black);
+    outline-offset: 4px;
 }
 
 .nc-contact__form textarea {
@@ -1038,32 +1048,84 @@
     box-shadow: 0 4px 14px rgba(26, 32, 53, 0.14);
 }
 
-/* CF7 validation messages */
+/* CF7 inline validation messages */
 .nc-contact__form .wpcf7-not-valid-tip {
     font-family: var(--nc-sans);
-    font-size: 0.58rem;
-    color: #b94a48;
-    margin-top: 0.25rem;
-    letter-spacing: 0.05em;
+    font-size: 0.75rem;
+    font-weight: 400;
+    color: #b94a48; /* ≈5.9:1 on cream */
+    margin-top: 0.35rem;
+    letter-spacing: 0.03em;
 }
 
-.nc-contact__form .wpcf7-response-output {
+/* Response message.
+   CF7's own stylesheet loads in <head> before ours and styles this element at
+   (0,3,1) — `.wpcf7 form.sent .wpcf7-response-output` — which beat the old
+   (0,2,0) rules here; that is why its 2px green box was leaking through.
+   These are written at (0,4,1) to win outright. CF7 owns `display` (it hides
+   the element on init/resetting/submitting) — never set display here. */
+.nc-contact__form .wpcf7 form.wpcf7-form .wpcf7-response-output {
     font-family: var(--nc-sans);
-    font-size: 0.65rem;
-    letter-spacing: 0.05em;
+    font-size: 0.9rem;
+    line-height: 1.5;
+    letter-spacing: 0.01em;
+    color: var(--nc-black);
     border: none;
     padding: 0;
     margin: 0;
-    color: var(--nc-gray);
 }
 
-.nc-contact__form .wpcf7-mail-sent-ok {
-    color: #3a7a3a;
-}
-
-.nc-contact__form .wpcf7-mail-sent-ng,
-.nc-contact__form .wpcf7-aborted {
+/* Error states: failed / aborted / spam / invalid / unaccepted */
+.nc-contact__form .wpcf7 form.failed .wpcf7-response-output,
+.nc-contact__form .wpcf7 form.aborted .wpcf7-response-output,
+.nc-contact__form .wpcf7 form.spam .wpcf7-response-output,
+.nc-contact__form .wpcf7 form.invalid .wpcf7-response-output,
+.nc-contact__form .wpcf7 form.unaccepted .wpcf7-response-output {
     color: #b94a48;
+    border-left: 3px solid #b94a48;
+    padding-left: 1rem;
+}
+
+/* Turnstile mount point (injected by functions.php inside CF7's submit <p>).
+   It is a <span> so the paragraph stays valid HTML — a <div> here makes the
+   parser auto-close the <p>, orphaning the widget/submit/spinner as direct
+   form children. The <p> is a flex column, so the span is blockified without
+   setting `display` — and it must NOT set display: this selector's ID gives it
+   (1,1,0) specificity, which would beat the (0,4,1) `form.sent` hide rule. */
+.nc-contact__form #nc-ts-widget {
+    margin-bottom: 1rem;
+}
+
+/* Success: the fields go away and the confirmation takes their place.
+   CF7 adds `sent` to the <form>. Hide every direct child except the message
+   rather than just the <p>s, so nothing CF7/Turnstile places outside a
+   paragraph (spinner, widget) can survive the transition. */
+.nc-contact__form .wpcf7 form.sent > :not(.wpcf7-response-output) {
+    display: none;
+}
+
+.nc-contact__form .wpcf7 form.sent .wpcf7-response-output {
+    font-size: clamp(1.25rem, 2.2vw, 1.6rem);
+    line-height: 1.35;
+    padding: 1.75rem 0 1.5rem;
+    border-top: 2px solid var(--nc-black);
+    border-bottom: 1px solid var(--nc-gray);
+}
+
+.nc-contact__form .wpcf7 form.sent .wpcf7-response-output::before {
+    content: "";
+    display: inline-block;
+    width: 1.15em;
+    height: 1.15em;
+    margin-right: 0.55em;
+    vertical-align: -0.2em;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='11' fill='%230f0f0f'/%3E%3Cpath d='M7 12.5l3.2 3.2L17 9' fill='none' stroke='%23fff' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat center / contain;
+}
+
+/* front-page.php moves focus here after a successful send */
+.nc-contact__form .wpcf7-response-output:focus-visible {
+    outline: 2px solid var(--nc-black);
+    outline-offset: 8px;
 }
 
 @media (max-width: 768px) {

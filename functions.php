@@ -182,12 +182,16 @@ add_action( 'wp_head', function () {
     }
 }, 5 );
 
-// Inject a pre-created hidden input + a wrapper div into the CF7 form.
+// Inject a pre-created hidden input + a mount point into the CF7 form.
 // We own the hidden input — Turnstile's callback writes into it, so the
 // token is guaranteed to be in the DOM when CF7 builds its FormData.
+// The mount point is a <span>, not a <div>: CF7 wraps the submit in a <p>,
+// and a <div> inside a <p> makes the HTML parser auto-close the paragraph,
+// leaving the widget, submit and spinner as stray direct children of the
+// form (which is why they used to survive the `sent` state).
 add_filter( 'wpcf7_form_elements', function ( $elements ) {
     $widget  = '<input type="hidden" name="cf-turnstile-response" id="nc-ts-token" value="">';
-    $widget .= '<div id="nc-ts-widget"></div>';
+    $widget .= '<span id="nc-ts-widget"></span>';
     $result  = preg_replace( '/(<(?:input[^>]+type=["\']submit["\'][^>]*|button[^>]+type=["\']submit["\'][^>]*)>)/i', $widget . '$1', $elements, 1 );
     return $result !== null ? $result : $elements;
 } );
