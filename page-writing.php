@@ -90,7 +90,20 @@ $all_pubs = get_posts( [
 
         <div class="nc-writing-controls__inner">
 
-            
+
+            <div class="nc-search-wrap" role="search">
+                <label class="nc-sort-label" for="nc-search-input">Search</label>
+                <input class="nc-search-input"
+                       id="nc-search-input"
+                       type="search"
+                       placeholder="Title, publisher, year…"
+                       autocomplete="off"
+                       spellcheck="false"
+                       aria-controls="nc-writing-grid"
+                       aria-describedby="nc-search-status">
+            </div>
+
+
             <div class="nc-sort-wrap">
                 <label class="nc-sort-label" for="nc-filter-select">Type</label>
                 <select class="nc-sort-select" id="nc-filter-select" aria-label="Filter publications by type">
@@ -151,12 +164,22 @@ $all_pubs = get_posts( [
                                  : [];
                 $show_publisher = $pub_publisher && ! in_array( strtolower( $pub_publisher ), $type_names );
                 $thumb_id      = get_post_thumbnail_id( $pub_id );
+
+                // Everything the search box matches against, in one string
+                $pub_search = implode( ' ', array_filter( [
+                    $pub_title,
+                    str_replace( '|', ' ', $pub_type ),
+                    $pub_year,
+                    get_post_meta( $pub_id, 'publisher', true ),
+                    get_post_meta( $pub_id, 'tagline', true ),
+                ] ) );
             ?>
 
             <article class="nc-wcard"
                      data-title="<?php echo esc_attr( strtolower( $pub_title ) ); ?>"
                      data-year="<?php echo esc_attr( $pub_year ); ?>"
-                     data-type="<?php echo esc_attr( $pub_type ); ?>">
+                     data-type="<?php echo esc_attr( $pub_type ); ?>"
+                     data-search="<?php echo esc_attr( wp_strip_all_tags( $pub_search ) ); ?>">
 
                 
                 <p class="nc-wcard__title">
@@ -214,9 +237,11 @@ $all_pubs = get_posts( [
 
         </div>
 
-        <p class="nc-writing-empty" id="nc-writing-empty" hidden aria-live="polite">
+        <p class="nc-writing-empty" id="nc-writing-empty" hidden>
             No publications found for this filter.
         </p>
+
+        <p class="nc-visually-hidden" id="nc-search-status" aria-live="polite"></p>
 
     </div>
 </main>
@@ -290,19 +315,37 @@ $all_pubs = get_posts( [
     var emptyEl = document.getElementById('nc-writing-empty');
     var sortSelect = document.getElementById('nc-sort-select');
 
+    var searchInput = document.getElementById('nc-search-input');
+    var statusEl    = document.getElementById('nc-search-status');
+
     var activeFilter = 'all';
     var activeSort   = 'title-asc';
+    var activeTerms  = [];   // normalised search words; all must match
 
-    // Cache all card elements once
+    /* Lower-case and strip accents so "Jose" finds "José" */
+    function normalise(str) {
+        str = (str || '').toLowerCase();
+        return str.normalize ? str.normalize('NFD').replace(/[̀-ͯ]/g, '') : str;
+    }
+
+    // Cache all card elements once, with their searchable text
     var cards = Array.from(grid.querySelectorAll('.nc-wcard'));
+    cards.forEach(function (card) {
+        card._ncSearch = normalise(card.dataset.search || card.dataset.title || '');
+    });
 
     function render() {
-        // Determine which cards match the active filter
+        // Determine which cards match the active filter and search
         var visible = [];
         cards.forEach(function (card) {
             var typeAttr = card.dataset.type || '';
             var types    = typeAttr ? typeAttr.split('|') : [];
             var matches  = activeFilter === 'all' || types.indexOf(activeFilter) !== -1;
+            if (matches && activeTerms.length) {
+                matches = activeTerms.every(function (term) {
+                    return card._ncSearch.indexOf(term) !== -1;
+                });
+            }
             card.hidden  = !matches;
             if (matches) { visible.push(card); }
         });
@@ -329,7 +372,38 @@ $all_pubs = get_posts( [
         visible.forEach(function (card) { grid.appendChild(card); });
 
         // Show empty state when nothing matches
+        emptyEl.textContent = activeTerms.length
+            ? 'No publications match your search.'
+            : 'No publications found for this filter.';
         emptyEl.hidden = visible.length > 0;
+
+        // Announce the result count to screen readers while searching
+        if (statusEl) {
+            statusEl.textContent = activeTerms.length
+                ? visible.length + (visible.length === 1 ? ' publication' : ' publications') + ' found'
+                : '';
+        }
+    }
+
+    // Search box — filters as you type
+    if (searchInput) {
+        var searchTimer;
+        searchInput.addEventListener('input', function () {
+            clearTimeout(searchTimer);
+            searchTimer = setTimeout(function () {
+                activeTerms = normalise(searchInput.value).split(/\s+/).filter(Boolean);
+                render();
+            }, 150);
+        });
+
+        // Escape clears the search straight away
+        searchInput.addEventListener('keydown', function (e) {
+            if (e.key === 'Escape' && searchInput.value) {
+                searchInput.value = '';
+                activeTerms = [];
+                render();
+            }
+        });
     }
 
     // Filter select change
