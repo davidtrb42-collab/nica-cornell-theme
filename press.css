@@ -84,7 +84,7 @@
     letter-spacing: 0.1em;
     color: var(--nc-black);
     background: transparent;
-    border: 1px solid var(--nc-rule);
+    border: 1px solid var(--nc-gray); /* control boundary: >=3:1 on cream (WCAG 1.4.11); --nc-rule is 1.22:1 */
     padding: 0.4rem 1.75rem 0.4rem 0.65rem;
     appearance: none;
     -webkit-appearance: none;
