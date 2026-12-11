@@ -1186,6 +1186,13 @@
         gap: 1.25rem;
         text-align: center;
     }
+
+    /* Five links + email don't fit a phone width on one line */
+    .nc-footer__links {
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 0.75rem 1.5rem;
+    }
 }
 
 /* --------------------------------------------------------------------------

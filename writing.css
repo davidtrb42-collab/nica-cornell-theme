@@ -319,6 +319,7 @@
 @media (max-width: 600px) {
     .nc-writing-controls__inner {
         flex-direction: column;
+        flex-wrap: nowrap; /* a wrapping column sizes its line to the widest item, not the viewport */
         align-items: flex-start;
         gap: 0.9rem;
     }
@@ -331,6 +332,7 @@
         align-self: stretch;
         flex-basis: auto;
         max-width: none;
+        min-width: 0; /* else the input's intrinsic width forces overflow below ~340px */
         margin-right: 0;
     }
 
